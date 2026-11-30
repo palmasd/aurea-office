@@ -4,6 +4,7 @@
  * a short history. Also the token login form. Kept outside React on purpose so
  * the Pixel Agents app itself stays untouched.
  */
+import { officeRadio } from '../music/musicEngine.js';
 import { isSessionOnline } from './types.js';
 import type { OfficeMember, OfficeSession, Snapshot } from './types.js';
 
@@ -191,6 +192,7 @@ export function renderTeamPanel(view: PanelView): void {
   ).length;
 
   el.innerHTML = `<header><h1>Equipo <span class="muted team-status">${onlineCount.toString()}/${snapshot.members.length.toString()} conectados</span></h1>
+    <button data-act="music" title="${officeRadio.getState().hidden ? 'Mostrar' : 'Ocultar'} el reproductor de música">♪</button>
     <button data-act="toggle" title="Mostrar u ocultar">${collapsed ? '+' : '–'}</button>
     <button data-act="logout" title="Salir (${esc(snapshot.me)})">Salir</button></header>
     <div class="body">${snapshot.members
@@ -203,6 +205,11 @@ export function renderTeamPanel(view: PanelView): void {
 
   el.querySelector('[data-act=toggle]')?.addEventListener('click', () => {
     store(COLLAPSED_KEY, collapsed ? null : '1');
+    renderTeamPanel(view);
+  });
+  // The read-only office has no Settings, so the radio's "hide" needs a way back here.
+  el.querySelector('[data-act=music]')?.addEventListener('click', () => {
+    officeRadio.setHidden(!officeRadio.getState().hidden);
     renderTeamPanel(view);
   });
   el.querySelector('[data-act=logout]')?.addEventListener('click', () => view.onLogout());
