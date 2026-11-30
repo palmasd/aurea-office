@@ -19,7 +19,13 @@ import {
 import type { AssetIndex, CatalogEntry } from '../../core/src/assets/types.ts';
 import { DEFAULT_CHARACTER_PROFILES } from '../../core/src/defaultCharacterProfiles.ts';
 
+interface MockPets {
+  pets: unknown[];
+  petNames: string[];
+}
+
 interface MockPayload {
+  pets: MockPets | null;
   floorSprites: string[][][];
   wallSets: string[][][][];
   carpetSets: string[][][][];
@@ -190,12 +196,16 @@ export async function initBrowserMock(): Promise<void> {
 
   // Carpets only have a decoded-JSON endpoint (no PNG fallback / asset-index
   // entry); empty array is fine — the carpet tab just won't render variants.
+  // The Team Office build ships carpets and pets pre-decoded (vite.config.ts closeBundle).
+  const isTeamOffice = import.meta.env.VITE_TEAM_OFFICE === '1';
   const carpetSets =
-    (shouldTryDecoded
+    (shouldTryDecoded || isTeamOffice
       ? await fetchJsonOptional<string[][][][]>(`${base}assets/decoded/carpets.json`)
       : null) ?? [];
+  const pets = isTeamOffice ? await fetchJsonOptional<MockPets>(`${base}assets/decoded/pets.json`) : null;
 
   mockPayload = {
+    pets,
     floorSprites,
     wallSets,
     carpetSets,
@@ -219,7 +229,7 @@ export async function initBrowserMock(): Promise<void> {
 export function dispatchMockMessages(): void {
   if (!mockPayload) return;
 
-  const { floorSprites, wallSets, carpetSets, furnitureCatalog, furnitureSprites, layout } =
+  const { floorSprites, wallSets, carpetSets, furnitureCatalog, furnitureSprites, layout, pets } =
     mockPayload;
 
   function dispatch(data: unknown): void {
@@ -235,6 +245,7 @@ export function dispatchMockMessages(): void {
   dispatch({ type: 'wallTilesLoaded', sets: wallSets });
   dispatch({ type: 'carpetTilesLoaded', sets: carpetSets });
   dispatch({ type: 'furnitureAssetsLoaded', catalog: furnitureCatalog, sprites: furnitureSprites });
+  if (pets) dispatch({ type: 'petSpritesLoaded', pets: pets.pets, petNames: pets.petNames });
   dispatch({ type: 'layoutLoaded', layout });
   dispatch({
     type: 'settingsLoaded',

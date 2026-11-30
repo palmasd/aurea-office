@@ -6,6 +6,7 @@ import type { Plugin } from 'vite';
 import { defineConfig } from 'vite';
 
 import { buildAssetIndex, buildFurnitureCatalog } from '../core/src/assets/build.ts';
+import { decodePetPng } from '../core/src/assets/pngDecoder.ts';
 import {
   decodeAllCarpets,
   decodeAllFloors,
@@ -106,6 +107,24 @@ function browserMockAssetsPlugin(): Plugin {
         path.join(distAssetsDir, 'asset-index.json'),
         JSON.stringify(buildAssetIndex(assetsDir)),
       );
+
+      // Team Office build: the browser has no server, so ship carpets and pets pre-decoded.
+      if (process.env.VITE_TEAM_OFFICE === '1') {
+        const decodedDir = path.join(distAssetsDir, 'decoded');
+        fs.mkdirSync(decodedDir, { recursive: true });
+        fs.writeFileSync(path.join(decodedDir, 'carpets.json'), JSON.stringify(decodeAllCarpets(assetsDir)));
+        const petsDir = path.join(assetsDir, 'pets');
+        const petDirs = fs.existsSync(petsDir) ? fs.readdirSync(petsDir).filter((d) => fs.existsSync(path.join(petsDir, d, 'pet.png'))).sort() : [];
+        const pets = petDirs.map((d) => decodePetPng(fs.readFileSync(path.join(petsDir, d, 'pet.png'))));
+        const petNames = petDirs.map((d) => {
+          try {
+            return (JSON.parse(fs.readFileSync(path.join(petsDir, d, 'manifest.json'), 'utf8')) as { name?: string }).name ?? d;
+          } catch {
+            return d;
+          }
+        });
+        fs.writeFileSync(path.join(decodedDir, 'pets.json'), JSON.stringify({ pets, petNames }));
+      }
     },
   };
 }

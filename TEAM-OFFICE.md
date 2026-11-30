@@ -22,9 +22,19 @@ GitHub Pages (this repo, built with VITE_TEAM_OFFICE=1) ◀── polls office_s
   `teamTransport.ts` (Supabase → office messages) and `teamPanel.ts` (team sidebar). It is
   read-only: viewers can't launch agents or change anything.
 
+## The office layout
+
+`scripts/team-office-layout.mjs` generates `webview-ui/public/assets/default-layout-1.json`: a 32×23 office with a
+work area (6 desks + a shared table = 10 workstations), a meeting room, a lounge, a coffee corner,
+decoration and three pets (Claudio and two Gitcats). Edit the script and run
+`node scripts/team-office-layout.mjs`, then push. In the team build, carpets and pets are
+pre-decoded at build time (`vite.config.ts` → `assets/decoded/`) because there is no server.
+
 ## Changes from upstream
 
 - `webview-ui/src/team/*` — new.
+- `webview-ui/public/assets/default-layout-1.json` + `scripts/team-office-layout.mjs` — the AURÈA office.
+- `vite.config.ts` — team build also writes pre-decoded carpets and pets.
 - `transport/index.ts`, `main.tsx`, `App.tsx`, `browserMock.ts` — use the team transport and the
   in-browser asset loader when `VITE_TEAM_OFFICE=1`.
 - Upstream CI / publishing workflows removed; `team-office-pages.yml` deploys to GitHub Pages.
