@@ -161,9 +161,9 @@ const layout = {
   furniture,
   // Office pets (index into assets/pets, sorted by folder: 0 = claudio, 1 = gitcat)
   pets: [
-    { id: 'pet-claudio', petType: 0 },
+    { id: 'pet-giorgio', petType: 0, name: 'Giorgio' }, // the dog
+    { id: 'pet-kimchi', petType: 1, name: 'Kimchi' },
     { id: 'pet-gitcat', petType: 1 },
-    { id: 'pet-gitcat-2', petType: 1 },
   ],
 };
 

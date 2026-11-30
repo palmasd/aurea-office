@@ -1,0 +1,13 @@
+{
+  "id": "XMAS_LIGHTS",
+  "name": "String Lights",
+  "type": "asset",
+  "width": 32,
+  "height": 32,
+  "category": "wall",
+  "canPlaceOnWalls": true,
+  "canPlaceOnSurfaces": false,
+  "backgroundTiles": 0,
+  "footprintW": 2,
+  "footprintH": 2
+}

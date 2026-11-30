@@ -277,8 +277,10 @@ export type PetState = (typeof PetState)[keyof typeof PetState];
 export interface Pet {
   /** Stable identifier; matches PlacedPet.id in the layout. */
   id: string;
-  /** Display name from sprite manifest (e.g. "Claudio", "Gitcat"). */
+  /** Display name from sprite manifest (e.g. "Claudio", "Gitcat"), or the layout's own name. */
   name: string;
+  /** The layout gave this pet its own name: draw it above the pet. */
+  named?: boolean;
   /** Index into the loaded PetSpriteFrames[] array. */
   petType: number;
   state: PetState;
@@ -318,4 +320,6 @@ export interface PlacedPet {
   id: string;
   /** Index into the loaded pet sprite array. */
   petType: number;
+  /** Optional own name (Team Office), shown above the pet; defaults to the sprite's name. */
+  name?: string;
 }

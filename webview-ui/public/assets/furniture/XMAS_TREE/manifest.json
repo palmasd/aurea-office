@@ -1,0 +1,13 @@
+{
+  "id": "XMAS_TREE",
+  "name": "Christmas Tree",
+  "type": "asset",
+  "width": 32,
+  "height": 48,
+  "category": "decor",
+  "canPlaceOnWalls": false,
+  "canPlaceOnSurfaces": false,
+  "backgroundTiles": 2,
+  "footprintW": 2,
+  "footprintH": 3
+}

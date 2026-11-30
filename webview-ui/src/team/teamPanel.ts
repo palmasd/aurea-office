@@ -5,6 +5,8 @@
  * the Pixel Agents app itself stays untouched.
  */
 import { officeRadio } from '../music/musicEngine.js';
+import { currentPhase, PHASE_ICON } from './ambience.js';
+import { isToastSoundOn, setToastSound } from './toasts.js';
 import { isSessionOnline } from './types.js';
 import type { OfficeMember, OfficeSession, Snapshot } from './types.js';
 
@@ -191,7 +193,8 @@ export function renderTeamPanel(view: PanelView): void {
     snapshot.sessions.some((s) => s.member_id === m.id && isSessionOnline(s, now)),
   ).length;
 
-  el.innerHTML = `<header><h1>Equipo <span class="muted team-status">${onlineCount.toString()}/${snapshot.members.length.toString()} conectados</span></h1>
+  el.innerHTML = `<header><h1><span title="Hora de Madrid">${PHASE_ICON[currentPhase()]}</span> Equipo <span class="muted team-status">${onlineCount.toString()}/${snapshot.members.length.toString()} conectados</span></h1>
+    <button data-act="sound" title="${isToastSoundOn() ? 'Silenciar' : 'Activar'} el sonido de los avisos">${isToastSoundOn() ? '🔔' : '🔕'}</button>
     <button data-act="music" title="${officeRadio.getState().hidden ? 'Mostrar' : 'Ocultar'} el reproductor de música">♪</button>
     <button data-act="toggle" title="Mostrar u ocultar">${collapsed ? '+' : '–'}</button>
     <button data-act="logout" title="Salir (${esc(snapshot.me)})">Salir</button></header>
@@ -208,6 +211,10 @@ export function renderTeamPanel(view: PanelView): void {
     renderTeamPanel(view);
   });
   // The read-only office has no Settings, so the radio's "hide" needs a way back here.
+  el.querySelector('[data-act=sound]')?.addEventListener('click', () => {
+    setToastSound(!isToastSoundOn());
+    renderTeamPanel(view);
+  });
   el.querySelector('[data-act=music]')?.addEventListener('click', () => {
     officeRadio.setHidden(!officeRadio.getState().hidden);
     renderTeamPanel(view);

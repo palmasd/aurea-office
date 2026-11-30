@@ -793,6 +793,26 @@ function renderPetBubbles(
   }
 }
 
+/** Own names (Team Office) in small pixel type above named pets. */
+function renderPetNames(ctx: CanvasRenderingContext2D, pets: Pet[], offsetX: number, offsetY: number, zoom: number): void {
+  const size = Math.max(13, Math.round(5 * zoom));
+  ctx.save();
+  ctx.font = `${size.toString()}px 'FS Pixel Sans', monospace`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'bottom';
+  ctx.lineWidth = Math.max(2, Math.round(zoom / 1.5));
+  ctx.strokeStyle = 'rgba(10, 10, 20, 0.85)';
+  ctx.fillStyle = 'rgba(255, 236, 214, 0.95)';
+  for (const pet of pets) {
+    if (!pet.named || pet.bubbleType) continue;
+    const x = Math.round(offsetX + pet.x * zoom);
+    const y = Math.round(offsetY + (pet.y - TILE_SIZE) * zoom);
+    ctx.strokeText(pet.name, x, y);
+    ctx.fillText(pet.name, x, y);
+  }
+  ctx.restore();
+}
+
 /** One translucent preview sprite at a target tile. */
 export interface GhostSprite {
   sprite: SpriteData;
@@ -922,6 +942,7 @@ export function renderFrame(
   // Pet heart bubbles (canvas overlay pass)
   if (pets && pets.length > 0) {
     renderPetBubbles(ctx, pets, offsetX, offsetY, zoom);
+    renderPetNames(ctx, pets, offsetX, offsetY, zoom);
   }
 
   // Area labels (above bubbles + characters, below editor overlays)

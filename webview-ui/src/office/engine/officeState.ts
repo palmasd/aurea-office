@@ -1050,7 +1050,8 @@ export class OfficeState {
 
     const spawn = this.walkableTiles[Math.floor(Math.random() * this.walkableTiles.length)];
     const pet = createPet(placedPet.id, placedPet.petType, spawn.col, spawn.row);
-    pet.name = getPetName(placedPet.petType);
+    pet.name = placedPet.name ?? getPetName(placedPet.petType);
+    pet.named = !!placedPet.name;
     this.pets.push(pet);
     this.syncLayoutPets();
   }
@@ -1143,7 +1144,7 @@ export class OfficeState {
    * getLayout(), which runs on every render frame.
    */
   private syncLayoutPets(): void {
-    this.layout.pets = this.pets.map((p) => ({ id: p.id, petType: p.petType }));
+    this.layout.pets = this.pets.map((p) => ({ id: p.id, petType: p.petType, ...(p.named ? { name: p.name } : {}) }));
   }
 
   setTeamInfo(

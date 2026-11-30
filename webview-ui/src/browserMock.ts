@@ -18,13 +18,20 @@ import {
 } from '../../core/src/assets/constants.ts';
 import type { AssetIndex, CatalogEntry } from '../../core/src/assets/types.ts';
 import { DEFAULT_CHARACTER_PROFILES } from '../../core/src/defaultCharacterProfiles.ts';
+import { seasonalFurniture } from './team/season.js';
 
 interface MockPets {
   pets: unknown[];
   petNames: string[];
 }
 
+interface MockCast {
+  profiles: unknown[];
+  items: unknown[];
+}
+
 interface MockPayload {
+  cast: MockCast | null;
   pets: MockPets | null;
   floorSprites: string[][][];
   wallSets: string[][][][];
@@ -203,8 +210,11 @@ export async function initBrowserMock(): Promise<void> {
       ? await fetchJsonOptional<string[][][][]>(`${base}assets/decoded/carpets.json`)
       : null) ?? [];
   const pets = isTeamOffice ? await fetchJsonOptional<MockPets>(`${base}assets/decoded/pets.json`) : null;
+  // The team's own characters (scripts/team-cast.mjs), in office_members.palette order.
+  const cast = isTeamOffice ? await fetchJsonOptional<MockCast>(`${base}assets/team-cast.json`) : null;
 
   mockPayload = {
+    cast,
     pets,
     floorSprites,
     wallSets,
@@ -229,7 +239,7 @@ export async function initBrowserMock(): Promise<void> {
 export function dispatchMockMessages(): void {
   if (!mockPayload) return;
 
-  const { floorSprites, wallSets, carpetSets, furnitureCatalog, furnitureSprites, layout, pets } =
+  const { floorSprites, wallSets, carpetSets, furnitureCatalog, furnitureSprites, layout, pets, cast } =
     mockPayload;
 
   function dispatch(data: unknown): void {
@@ -239,14 +249,24 @@ export function dispatchMockMessages(): void {
   // Must match the load order defined in CLAUDE.md:
   // characterProfilesLoaded -> characterSpritesLoaded -> floorTilesLoaded -> wallTilesLoaded
   //   -> carpetTilesLoaded -> furnitureAssetsLoaded -> layoutLoaded
-  dispatch({ type: 'characterProfilesLoaded', profiles: DEFAULT_CHARACTER_PROFILES });
+  dispatch(
+    cast
+      ? { type: 'characterProfilesLoaded', profiles: cast.profiles, items: cast.items }
+      : { type: 'characterProfilesLoaded', profiles: DEFAULT_CHARACTER_PROFILES },
+  );
   dispatch({ type: 'characterSpritesLoaded', characters: [] });
   dispatch({ type: 'floorTilesLoaded', sprites: floorSprites });
   dispatch({ type: 'wallTilesLoaded', sets: wallSets });
   dispatch({ type: 'carpetTilesLoaded', sets: carpetSets });
   dispatch({ type: 'furnitureAssetsLoaded', catalog: furnitureCatalog, sprites: furnitureSprites });
   if (pets) dispatch({ type: 'petSpritesLoaded', pets: pets.pets, petNames: pets.petNames });
-  dispatch({ type: 'layoutLoaded', layout });
+  // Team Office: seasonal decoration on top of the layout (team/season.ts)
+  const season = import.meta.env.VITE_TEAM_OFFICE === '1' ? seasonalFurniture() : [];
+  const shown =
+    season.length && layout && typeof layout === 'object'
+      ? { ...(layout as { furniture?: unknown[] }), furniture: [...((layout as { furniture?: unknown[] }).furniture ?? []), ...season] }
+      : layout;
+  dispatch({ type: 'layoutLoaded', layout: shown });
   dispatch({
     type: 'settingsLoaded',
     soundEnabled: false,

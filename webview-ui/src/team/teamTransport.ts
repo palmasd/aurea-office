@@ -8,7 +8,9 @@
  */
 import type { ClientMessage, ServerMessage } from '../../../core/src/messages.js';
 import type { MessageTransport, TransportState } from '../transport/types.js';
+import { startAmbience } from './ambience.js';
 import { renderTeamPanel } from './teamPanel.js';
+import { showToast } from './toasts.js';
 import { isSessionOnline } from './types.js';
 import type { OfficeSession, Snapshot } from './types.js';
 
@@ -52,6 +54,9 @@ export class TeamTransport implements MessageTransport {
   private timer: number | undefined;
   private started = false;
   private agents = new Map<string, LiveAgent>();
+  /** Members online in the previous snapshot (null until the first one: no notices for the initial state). */
+  private onlineMembers: Set<string> | null = null;
+  private lastEventId = 0;
   private nextId = 1;
 
   constructor() {
@@ -98,6 +103,7 @@ export class TeamTransport implements MessageTransport {
     if (this.started) return;
     this.started = true;
     this.deliver({ type: 'officeAccess', readOnly: true });
+    startAmbience();
     if (!this.token) {
       renderTeamPanel({ kind: 'login', onToken: (t) => this.login(t) });
       return;
@@ -125,6 +131,8 @@ export class TeamTransport implements MessageTransport {
     this.token = null;
     for (const a of this.agents.values()) this.deliver({ type: 'agentClosed', id: a.id });
     this.agents.clear();
+    this.onlineMembers = null;
+    this.lastEventId = 0;
     renderTeamPanel({ kind: 'login', error, onToken: (t) => this.login(t) });
   }
 
@@ -134,7 +142,7 @@ export class TeamTransport implements MessageTransport {
       const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/office_snapshot`, {
         method: 'POST',
         headers: { apikey: PUBLISHABLE_KEY, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ p_token: this.token }),
+        body: JSON.stringify({ p_token: this.token, p_after_event: this.lastEventId }),
       });
       if (res.status === 403 || res.status === 401) {
         this.logout('Token no válido');
@@ -160,6 +168,7 @@ export class TeamTransport implements MessageTransport {
     const now = Date.parse(snap.now);
     const members = new Map(snap.members.map((m) => [m.id, m]));
     const live = snap.sessions.filter((s) => isSessionOnline(s, now));
+    this.notify(snap, live, members);
     const liveIds = new Set(live.map((s) => s.session_id));
 
     // Gone: ended, stale, or no longer in the snapshot.
@@ -193,6 +202,24 @@ export class TeamTransport implements MessageTransport {
       }
       this.sync(agent, s);
     }
+  }
+
+  /** Team notices: someone came online, or their Claude committed / opened or merged a PR. */
+  private notify(snap: Snapshot, live: OfficeSession[], members: Map<string, { name: string }>): void {
+    const online = new Set(live.map((s) => s.member_id));
+    const first = this.onlineMembers === null;
+    if (!first) {
+      for (const id of online) {
+        if (!this.onlineMembers!.has(id)) showToast(`👋 ${members.get(id)?.name ?? 'Alguien'} se ha conectado`);
+      }
+      for (const e of snap.events) {
+        if (e.id > this.lastEventId && e.event === 'Milestone' && e.status) {
+          showToast(`🎉 ${members.get(e.member_id)?.name ?? 'Alguien'} ${e.status}`);
+        }
+      }
+    }
+    this.onlineMembers = online;
+    for (const e of snap.events) this.lastEventId = Math.max(this.lastEventId, e.id);
   }
 
   private sync(agent: LiveAgent, s: OfficeSession): void {

@@ -1,0 +1,13 @@
+{
+  "id": "XMAS_WREATH",
+  "name": "Wreath",
+  "type": "asset",
+  "width": 16,
+  "height": 32,
+  "category": "wall",
+  "canPlaceOnWalls": true,
+  "canPlaceOnSurfaces": false,
+  "backgroundTiles": 0,
+  "footprintW": 1,
+  "footprintH": 2
+}
