@@ -240,7 +240,8 @@ export function dispatchMockMessages(): void {
     type: 'settingsLoaded',
     soundEnabled: false,
     extensionVersion: '1.3.0',
-    lastSeenVersion: '1.2',
+    // The team office never shows the changelog: same version as last seen.
+    lastSeenVersion: import.meta.env.VITE_TEAM_OFFICE === '1' ? '1.3.0' : '1.2',
   });
 
   console.log('[BrowserMock] Messages dispatched');

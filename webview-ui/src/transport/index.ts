@@ -2,10 +2,13 @@ import type { ServerMessage } from '../../../core/src/messages.js';
 import { isBrowserRuntime } from '../runtime.js';
 import { PostMessageTransport } from './postMessageTransport.js';
 import { serverToken } from './serverToken.js';
+import { TeamTransport, isTeamOffice } from '../team/teamTransport.js';
 import type { MessageTransport } from './types.js';
 import { WebSocketTransport } from './webSocketTransport.js';
 
 function createTransport(): MessageTransport {
+  // Team Office build (VITE_TEAM_OFFICE=1): read-only office fed by Supabase.
+  if (isTeamOffice) return new TeamTransport();
   if (!isBrowserRuntime) {
     return new PostMessageTransport();
   }
