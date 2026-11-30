@@ -5,7 +5,7 @@
  * the Pixel Agents app itself stays untouched.
  */
 import { isSessionOnline } from './types.js';
-import type { OfficeEvent, OfficeMember, OfficeSession, Snapshot } from './types.js';
+import type { OfficeMember, OfficeSession, Snapshot } from './types.js';
 
 type PanelView =
   | { kind: 'login'; error?: string; onToken: (token: string) => void }
@@ -13,13 +13,11 @@ type PanelView =
   | {
       kind: 'office';
       snapshot: Snapshot;
-      events: OfficeEvent[];
       online: boolean;
       onLogout: () => void;
     };
 
 const COLLAPSED_KEY = 'aurea-office-panel-collapsed';
-const OPEN_MEMBER_KEY = 'aurea-office-open-member';
 
 const CSS = `
 .team-panel{position:fixed;top:12px;right:88px;bottom:88px;width:360px;max-width:calc(100vw - 112px);z-index:60;
@@ -33,7 +31,8 @@ const CSS = `
 .team-panel .body{overflow:auto;padding:8px 10px;display:flex;flex-direction:column;gap:10px}
 .team-panel.collapsed .body{display:none}
 .tm{border:2px solid var(--color-border);background:var(--color-panel);padding:8px}
-.tm-head{display:flex;align-items:center;gap:8px;cursor:pointer}
+.tm-head{display:flex;align-items:center;gap:8px}
+.team-panel a{color:var(--color-accent-bright)}
 .tm-name{font-size:18px;flex:1}
 .dot{width:10px;height:10px;display:inline-block;background:#5a5a6e}
 .dot.on{background:#4ade80}.dot.busy{background:#facc15}.dot.wait{background:#fb923c}
@@ -44,8 +43,6 @@ const CSS = `
 .tm li{margin:2px 0}
 .todo-done{text-decoration:line-through;opacity:.6}
 .todo-doing{color:var(--color-accent-bright)}
-.hist{border-left:2px solid var(--color-border);padding-left:8px;margin-top:4px}
-.hist div{margin:3px 0}
 .team-login{display:flex;flex-direction:column;gap:8px}
 .team-login input{font:inherit;padding:6px;background:transparent;color:inherit;border:2px solid var(--color-border)}
 .team-err{color:#f87171}
@@ -92,13 +89,24 @@ function ago(iso: string, now: number): string {
   return `hace ${Math.floor(s / 86400).toString()} d`;
 }
 
-function memberCard(
-  m: OfficeMember,
-  sessions: OfficeSession[],
-  events: OfficeEvent[],
-  now: number,
-  open: boolean,
-): string {
+const ISSUES_URL = 'https://github.com/palmasd/AUREA/issues/';
+
+function clock(iso: string): string {
+  return new Date(iso).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+}
+
+function duration(fromIso: string, toIso: string): string {
+  const min = Math.max(1, Math.round((Date.parse(toIso) - Date.parse(fromIso)) / 60000));
+  return min < 60 ? `${min.toString()} min` : `${Math.floor(min / 60).toString()} h ${(min % 60).toString()} min`;
+}
+
+/** Branch `<name>/<N>-<task>` → link to issue #N (the full session log lives there). */
+function issueLink(branch: string | null): string {
+  const n = branch?.match(/^[^/]+\/(\d+)-/)?.[1];
+  return n ? ` · <a href="${ISSUES_URL}${n}" target="_blank" rel="noopener">Issue #${n} ↗</a>` : '';
+}
+
+function memberCard(m: OfficeMember, sessions: OfficeSession[], now: number): string {
   const live = sessions.filter((s) => isSessionOnline(s, now));
   const latest = sessions[0]; // sessions arrive newest first
   const busy = live.find((s) => s.state === 'active');
@@ -106,28 +114,32 @@ function memberCard(
   const focus = waiting ?? busy ?? live[0] ?? latest;
 
   let dot = 'dot';
-  let headline = latest ? `Desconectado · ${ago(latest.last_seen, now)}` : 'Sin actividad todavía';
+  let headline = 'Sin actividad todavía';
   if (live.length) {
+    const since = live.reduce((a, s) => (s.started_at < a ? s.started_at : a), live[0].started_at);
     dot = waiting ? 'dot wait' : busy ? 'dot busy' : 'dot on';
-    headline = waiting
+    headline = `Conectado desde las ${clock(since)}${live.length > 1 ? ` · ${live.length.toString()} sesiones` : ''}`;
+  } else if (latest) {
+    headline = `Desconectado · última sesión ${ago(latest.ended_at ?? latest.last_seen, now)} (${duration(latest.started_at, latest.ended_at ?? latest.last_seen)})`;
+  }
+
+  let html = `<div class="tm"><div class="tm-head"><span class="${dot}"></span><span class="tm-name">${esc(m.name)}</span></div>
+    <div class="tm-now muted">${headline}</div>`;
+
+  if (live.length) {
+    const doing = waiting
       ? `Esperando a ${esc(m.name)}: ${esc(waiting.current_status ?? 'permiso')}`
       : busy
         ? esc(busy.current_status ?? 'Trabajando')
-        : 'Conectado · en pausa';
+        : 'En pausa';
+    html += `<div class="tm-now">${doing}</div>`;
   }
 
-  let html = `<div class="tm"><div class="tm-head" data-member="${esc(m.id)}">
-    <span class="${dot}"></span><span class="tm-name">${esc(m.name)}</span>
-    <span class="muted">${live.length > 1 ? `${live.length.toString()} sesiones` : ''}</span></div>
-    <div class="tm-now ${live.length ? '' : 'muted'}">${headline}</div>`;
-
   if (focus) {
-    const where = [focus.project, focus.branch].filter(Boolean).join(' · ');
-    if (where) html += `<div class="muted">${esc(where)}</div>`;
-    if (focus.last_prompt) {
-      html += `<div class="tm-label">Tarea actual / última</div><div>${esc(focus.last_prompt)}</div>`;
-    }
-    if (focus.todos?.length) {
+    const where = [focus.project, focus.branch].filter(Boolean).map((s) => esc(s)).join(' · ');
+    if (where) html += `<div class="muted">${where}${issueLink(focus.branch)}</div>`;
+    if (focus.last_prompt) html += `<div class="tm-label">${live.length ? 'Pidió' : 'Última tarea'}</div><div>${esc(focus.last_prompt)}</div>`;
+    if (live.length && focus.todos?.length) {
       html += `<div class="tm-label">Checklist de la IA</div><ul>${focus.todos
         .map((t) => {
           const cls = t.status === 'completed' ? 'todo-done' : t.status === 'in_progress' ? 'todo-doing' : '';
@@ -136,31 +148,7 @@ function memberCard(
         })
         .join('')}</ul>`;
     }
-    if (focus.last_summary) {
-      html += `<div class="tm-label">Lo último que terminó</div><div>${esc(focus.last_summary)}</div>`;
-    }
-  }
-
-  if (open) {
-    const mine = events
-      .filter((e) => e.member_id === m.id && (e.event === 'UserPromptSubmit' || e.event === 'Stop' || e.event === 'SessionStart' || e.event === 'SessionEnd'))
-      .slice(-25)
-      .reverse();
-    html += `<div class="tm-label">Historial</div><div class="hist">${
-      mine.length
-        ? mine
-            .map((e) => {
-              const when = `<span class="muted">${ago(e.created_at, now)}</span>`;
-              if (e.event === 'UserPromptSubmit') return `<div>${when} · Pidió: ${esc(e.detail?.prompt)}</div>`;
-              if (e.event === 'Stop') return `<div>${when} · Terminó${e.detail?.summary ? `: ${esc(e.detail.summary)}` : ''}</div>`;
-              if (e.event === 'SessionStart') return `<div>${when} · Se conectó${e.detail?.branch ? ` (${esc(e.detail.branch)})` : ''}</div>`;
-              return `<div>${when} · Cerró la sesión</div>`;
-            })
-            .join('')
-        : '<div class="muted">Nada en los últimos 7 días</div>'
-    }</div>`;
-  } else {
-    html += `<div class="muted" style="margin-top:6px">Pulsa el nombre para ver el historial</div>`;
+    if (focus.last_summary) html += `<div class="tm-label">${live.length ? 'Última respuesta' : 'Terminó'}</div><div>${esc(focus.last_summary)}</div>`;
   }
   return `${html}</div>`;
 }
@@ -195,9 +183,8 @@ export function renderTeamPanel(view: PanelView): void {
   const sel = window.getSelection();
   if (sel && !sel.isCollapsed && el.contains(sel.anchorNode)) return;
 
-  const { snapshot, events } = view;
+  const { snapshot } = view;
   const now = Date.parse(snapshot.now);
-  const openMember = load(OPEN_MEMBER_KEY);
   const scroll = el.querySelector('.body')?.scrollTop ?? 0;
   const onlineCount = snapshot.members.filter((m) =>
     snapshot.sessions.some((s) => s.member_id === m.id && isSessionOnline(s, now)),
@@ -208,13 +195,7 @@ export function renderTeamPanel(view: PanelView): void {
     <button data-act="logout" title="Salir (${esc(snapshot.me)})">Salir</button></header>
     <div class="body">${snapshot.members
       .map((m) =>
-        memberCard(
-          m,
-          snapshot.sessions.filter((s) => s.member_id === m.id),
-          events,
-          now,
-          openMember === m.id,
-        ),
+        memberCard(m, snapshot.sessions.filter((s) => s.member_id === m.id), now),
       )
       .join('')}</div>`;
   const body = el.querySelector('.body');
@@ -225,11 +206,4 @@ export function renderTeamPanel(view: PanelView): void {
     renderTeamPanel(view);
   });
   el.querySelector('[data-act=logout]')?.addEventListener('click', () => view.onLogout());
-  el.querySelectorAll<HTMLElement>('.tm-head').forEach((h) =>
-    h.addEventListener('click', () => {
-      const id = h.dataset.member ?? null;
-      store(OPEN_MEMBER_KEY, openMember === id ? null : id);
-      renderTeamPanel(view);
-    }),
-  );
 }

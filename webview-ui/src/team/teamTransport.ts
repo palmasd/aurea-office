@@ -10,7 +10,7 @@ import type { ClientMessage, ServerMessage } from '../../../core/src/messages.js
 import type { MessageTransport, TransportState } from '../transport/types.js';
 import { renderTeamPanel } from './teamPanel.js';
 import { isSessionOnline } from './types.js';
-import type { OfficeEvent, OfficeSession, Snapshot } from './types.js';
+import type { OfficeSession, Snapshot } from './types.js';
 
 const SUPABASE_URL = 'https://mtsfzfgditkqzjahhzgq.supabase.co';
 const PUBLISHABLE_KEY = 'sb_publishable_j_BKmeEqBDxun2Gie3E4CQ_iM08yNVx';
@@ -51,8 +51,6 @@ export class TeamTransport implements MessageTransport {
   private token: string | null = readToken();
   private timer: number | undefined;
   private started = false;
-  private lastEventId = 0;
-  private events: OfficeEvent[] = [];
   private agents = new Map<string, LiveAgent>();
   private nextId = 1;
 
@@ -127,8 +125,6 @@ export class TeamTransport implements MessageTransport {
     this.token = null;
     for (const a of this.agents.values()) this.deliver({ type: 'agentClosed', id: a.id });
     this.agents.clear();
-    this.events = [];
-    this.lastEventId = 0;
     renderTeamPanel({ kind: 'login', error, onToken: (t) => this.login(t) });
   }
 
@@ -138,7 +134,7 @@ export class TeamTransport implements MessageTransport {
       const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/office_snapshot`, {
         method: 'POST',
         headers: { apikey: PUBLISHABLE_KEY, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ p_token: this.token, p_after_event: this.lastEventId }),
+        body: JSON.stringify({ p_token: this.token }),
       });
       if (res.status === 403 || res.status === 401) {
         this.logout('Token no válido');
@@ -150,7 +146,6 @@ export class TeamTransport implements MessageTransport {
       renderTeamPanel({
         kind: 'office',
         snapshot: snap,
-        events: this.events,
         online: true,
         onLogout: () => this.logout(),
       });
@@ -162,11 +157,6 @@ export class TeamTransport implements MessageTransport {
   }
 
   private apply(snap: Snapshot): void {
-    if (snap.events.length) {
-      this.events = [...this.events, ...snap.events].slice(-500);
-      this.lastEventId = snap.events[snap.events.length - 1].id;
-    }
-
     const now = Date.parse(snap.now);
     const members = new Map(snap.members.map((m) => [m.id, m]));
     const live = snap.sessions.filter((s) => isSessionOnline(s, now));
