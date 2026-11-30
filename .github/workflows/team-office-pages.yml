@@ -32,7 +32,7 @@ jobs:
         env:
           VITE_TEAM_OFFICE: '1'
         run: npx vite build --base ./ --outDir ../team-dist --emptyOutDir
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v3
         with:
           path: team-dist
